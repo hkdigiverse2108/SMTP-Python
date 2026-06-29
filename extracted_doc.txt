@@ -1,0 +1,1199 @@
+COMPETITIVE EXAM PLATFORM
+AI Prompt Engineering Documentation
+Full Stack: Python (FastAPI) + React TypeScript + MongoDB
+Property
+Value
+Backend
+Python — FastAPI
+Frontend
+React.js — TypeScript (Vite)
+Database
+MongoDB (Mongoose)
+Auth
+JWT + OTR (One-Time Registration)
+Deployment
+VPS — Frontend Subdomain + Backend API
+Design Pattern
+Common CRUD API, Pagination, Soft Delete
+Responsive
+Mobile / Tablet / Laptop / Desktop
+Document Version
+v1.0 — June 2025
+1. Tech Stack & Architecture
+1.1 Backend — Python FastAPI
+Package / Tool
+Purpose
+fastapi
+REST API framework
+uvicorn
+ASGI server
+motor / beanie
+Async MongoDB ODM
+pydantic v2
+Data validation & schemas
+python-jose / PyJWT
+JWT token generation & verification
+passlib[bcrypt]
+Password hashing
+python-dotenv
+Environment variable loading
+python-multipart
+File/form uploads
+aiofiles
+Async file handling
+slowapi
+Rate limiting middleware
+pytest + httpx
+Testing
+1.2 Frontend — React TypeScript (Vite)
+Package / Tool
+Purpose
+react + react-dom
+UI framework
+typescript
+Type safety
+vite
+Build tool & dev server
+react-router-dom v6
+Client-side routing
+axios
+HTTP client (configured with base URL from .env)
+@tanstack/react-query
+Server state, caching, pagination
+react-hook-form + zod
+Form management & validation
+tailwindcss
+Utility-first CSS
+shadcn/ui
+Headless UI components (built on Radix UI)
+lucide-react
+Icon library
+react-hot-toast / sonner
+Toast notifications
+dayjs
+Date formatting
+zustand
+Global state management (auth, user)
+1.3 Database — MongoDB
+Mongoose-style schemas via Beanie (Python ODM)
+All models: softDelete (isActive: bool), timestamps (createdAt, updatedAt), versionKey: false
+Soft delete pattern: records are never hard deleted — isActive = false marks them inactive
+All list APIs support pagination + optional ?all=true for full list (dropdown use)
+1.4 Folder Structure
+Backend (FastAPI)
+app/
+  main.py              # FastAPI app entry, CORS, router registration
+  config.py            # Settings from .env
+  database.py          # MongoDB connection (motor/beanie)
+  models/              # Beanie document models
+  schemas/             # Pydantic request/response schemas
+  routers/             # One router per module
+  services/            # Business logic
+  middleware/          # Auth, rate limit, error handlers
+  utils/               # Helpers: OTR gen, email, pagination
+  tests/               # pytest test files
+.env                   # Environment variables
+requirements.txt
+Frontend (React + TypeScript)
+src/
+  api/                 # axios instance + all API call functions
+    client.ts          # axios base config (reads VITE_API_URL from .env)
+    endpoints/         # per-module API files (auth.ts, exam.ts ...)
+  components/          # Reusable UI components
+    common/            # Table, Pagination, Modal, Badge, Loader
+    layout/            # Sidebar, Navbar, Footer, PageWrapper
+  pages/               # Route-level page components
+    admin/             # Super admin pages
+    school/            # School admin pages
+    student/           # Student pages
+    public/            # Home, About, FAQ, Contact
+  hooks/               # Custom React hooks
+  store/               # Zustand stores (auth.ts, ui.ts)
+  types/               # TypeScript interfaces & enums
+  utils/               # formatDate, formatCurrency, validators
+  App.tsx              # Router setup
+  main.tsx             # Entry point
+.env                   # VITE_API_URL, VITE_APP_NAME
+vite.config.ts
+2. Environment Configuration
+2.1 Backend .env
+# MongoDB
+MONGODB_URI=mongodb://localhost:27017/exam_platform
+DB_NAME=exam_platform
+# JWT
+SECRET_KEY=your-super-secret-key-here
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+# Server
+BACKEND_HOST=0.0.0.0
+BACKEND_PORT=8000
+ALLOWED_ORIGINS=https://exam.yourdomain.com,http://localhost:5173
+# Email (for OTR recovery)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your@email.com
+SMTP_PASS=your-app-password
+EMAIL_FROM=noreply@yourdomain.com
+2.2 Frontend .env
+VITE_API_URL=https://api.yourdomain.com
+VITE_APP_NAME=Competitive Exam Platform
+VITE_CONTACT_EMAIL=support@yourdomain.com
+Note: Frontend reads VITE_API_URL to call backend. On VPS, frontend runs on exam.yourdomain.com and backend on api.yourdomain.com. No hardcoded URLs anywhere in code.
+2.3 Frontend Auto-starts Backend (Development)
+In package.json, use concurrently to start both:
+// package.json (root level — monorepo style)
+"scripts": {
+  "dev": "concurrently \"cd backend && uvicorn app.main:app --reload\" \"cd frontend && npm run dev\""
+},
+Or use a Makefile:
+# Makefile
+dev:
+    cd backend && uvicorn app.main:app --reload &
+    cd frontend && npm run dev
+3. MongoDB Data Models
+All models include: isActive (bool, default True), createdAt, updatedAt (auto via timestamps), NO __v field (versionKey: false equivalent in Beanie = revision_id_updated: False)
+3.1 Common Base Model
+# models/base.py
+from beanie import Document
+from datetime import datetime
+from pydantic import Field
+class BaseDocument(Document):
+    isActive: bool = True
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+    class Settings:
+        use_revision = False   # versionKey: false equivalent
+        use_enum_values = True
+3.2 All Models Overview
+Collection
+Key Fields
+users
+name, mobile, email, dob, otr (8-digit), role (super_admin|school_admin|student), schoolId, standard, division, rollNo, isActive, timestamps
+schools
+name, address, principalName, contactPrimary, contactSecondary, isActive, timestamps
+exams
+title, type (mock|main), fee, startDate, endDate, totalQuestions, positiveMark, negativeMark, language, isResultPublished, isActive, timestamps
+questions
+examId, subject, categoryType (easy|medium|hard), questionType (mcq), questionText_en, questionText_gu, options[], correctOption, isActive, timestamps
+exam_attempts
+examId, studentId, answers[], score, timeTaken, submittedAt, isActive, timestamps
+payments
+studentId, examId, amount, method (online|cash), status (pending|approved|rejected), gatewayRef, approvedBy, isActive, timestamps
+videos
+title, youtubeUrl, description, checkpoints[] {timeInSeconds, questions[]}, isActive, timestamps
+video_progress
+videoId, studentId, watchedSeconds, isCompleted, isActive, timestamps
+banners
+imageUrl, title, order, isActive, timestamps
+faqs
+question, answer, order, isActive, timestamps
+about_us
+content (rich text), isActive, timestamps
+contact_inquiries
+name, email, phone, message, isRead, isActive, timestamps
+4. Common API Pattern (CRUD + Pagination)
+Every module uses the same pattern: GET (list with pagination), GET/:id, POST (create), PUT/:id (update), DELETE/:id (soft delete — sets isActive=false). AI must implement ALL modules following this exact pattern.
+4.1 Common Request & Response Shapes
+Pagination Query Parameters (all list endpoints)
+GET /api/v1/{module}?page=1&limit=10&search=keyword&all=false
+# ?all=true  => returns ALL active records (for dropdowns, no pagination)
+# ?all=false => returns paginated response (default)
+Paginated Response Schema
+# schemas/common.py
+class PaginatedResponse(BaseModel):
+    data: List[Any]
+    total: int          # total matching records
+    page: int           # current page
+    limit: int          # records per page
+    totalPages: int     # ceil(total / limit)
+    hasNext: bool
+    hasPrev: bool
+All Response Wrapper
+# When ?all=true
+class AllResponse(BaseModel):
+    data: List[Any]
+    total: int
+4.2 Common Router Pattern (Example: Schools)
+# routers/schools.py
+router = APIRouter(prefix='/api/v1/schools', tags=['Schools'])
+@router.get('/')          # List with pagination OR all
+@router.get('/{id}')      # Single record
+@router.post('/')         # Create
+@router.put('/{id}')      # Update
+@router.delete('/{id}')   # Soft delete (isActive=False)
+4.3 Soft Delete Implementation
+# services/base_service.py
+async def soft_delete(model, id: str, deleted_by: str):
+    record = await model.get(id)
+    if not record:
+        raise HTTPException(404, 'Not found')
+    record.isActive = False
+    record.updatedAt = datetime.utcnow()
+    await record.save()
+    return {'message': 'Deleted successfully'}
+# ALL list queries MUST filter: .find(model.isActive == True)
+4.4 Frontend Common API Client
+// src/api/client.ts
+import axios from 'axios';
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  headers: { 'Content-Type': 'application/json' },
+});
+// Attach JWT token to every request
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+// Handle 401 globally
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.clear();
+      window.location.href = '/login';
+    }
+    return Promise.reject(err);
+  }
+);
+export default api;
+4.5 Frontend Common API Functions
+// src/api/common.ts
+import api from './client';
+export const getList = (endpoint: string, params = {}) =>
+  api.get(endpoint, { params });
+export const getAll = (endpoint: string) =>
+  api.get(endpoint, { params: { all: true } });
+export const getById = (endpoint: string, id: string) =>
+  api.get(`${endpoint}/${id}`);
+export const create = (endpoint: string, data: unknown) =>
+  api.post(endpoint, data);
+export const update = (endpoint: string, id: string, data: unknown) =>
+  api.put(`${endpoint}/${id}`, data);
+export const remove = (endpoint: string, id: string) =>
+  api.delete(`${endpoint}/${id}`);
+4.6 Frontend usePagination Hook
+// src/hooks/usePagination.ts
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getList } from '@/api/common';
+export function usePagination(endpoint: string, defaultLimit = 10) {
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(defaultLimit);
+  const [search, setSearch] = useState('');
+  const query = useQuery({
+    queryKey: [endpoint, page, limit, search],
+    queryFn: () => getList(endpoint, { page, limit, search }).then(r => r.data),
+  });
+  return { ...query, page, setPage, limit, setLimit, search, setSearch };
+}
+4.7 Pagination UI Component
+// src/components/common/Pagination.tsx
+interface PaginationProps {
+  page: number; totalPages: number; hasNext: boolean; hasPrev: boolean;
+  onPageChange: (p: number) => void;
+}
+export function Pagination({ page, totalPages, hasNext, hasPrev, onPageChange }: PaginationProps) {
+  return (
+    <div className='flex items-center gap-2 justify-center mt-4 flex-wrap'>
+      <button disabled={!hasPrev} onClick={() => onPageChange(page - 1)}
+        className='px-3 py-1 rounded border disabled:opacity-40'>Prev</button>
+      <span className='text-sm'>Page {page} of {totalPages}</span>
+      <button disabled={!hasNext} onClick={() => onPageChange(page + 1)}
+        className='px-3 py-1 rounded border disabled:opacity-40'>Next</button>
+    </div>
+  );
+}
+5. All API Endpoints
+Base URL: https://api.yourdomain.com/api/v1  |  All protected routes require: Authorization: Bearer <JWT>
+5.1 Auth
+Method
+Endpoint
+Auth
+Description
+POST
+/auth/login
+No
+Login with mobile + password (school admin / super admin)
+POST
+/auth/student-login
+No
+Student login: OTR + birthdate (DD/MM/YYYY)
+POST
+/auth/forgot-otr
+No
+Send OTR to registered email
+POST
+/auth/refresh
+No
+Refresh JWT token
+GET
+/auth/me
+Yes
+Get current logged-in user profile
+PUT
+/auth/change-password
+Yes
+Change password (school admin)
+5.2 Schools
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/schools?page=1&limit=10&search=
+Super Admin
+List schools (paginated)
+GET
+/schools?all=true
+Super Admin
+All schools for dropdown
+GET
+/schools/:id
+Super Admin
+School detail
+POST
+/schools
+Super Admin
+Create school
+PUT
+/schools/:id
+Super Admin
+Update school
+DELETE
+/schools/:id
+Super Admin
+Soft delete school
+5.3 Users (School Admins)
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/users?page=1&limit=10&schoolId=
+Super Admin
+List school admin users
+GET
+/users?all=true
+Super Admin
+All users (dropdown)
+GET
+/users/:id
+Super Admin
+User detail
+POST
+/users
+Super Admin
+Create school admin (auto-generates password, sends email)
+PUT
+/users/:id
+Super Admin
+Update user
+DELETE
+/users/:id
+Super Admin
+Soft delete user
+5.4 Students
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/students?page=1&limit=10&schoolId=&standard=&division=
+Super Admin / School Admin
+List students (filterable)
+GET
+/students?all=true&schoolId=
+Super Admin / School Admin
+All students of a school
+GET
+/students/:id
+Admin / Self
+Student detail
+POST
+/students
+Admin
+Register student (OTR auto-generated, sent via email)
+PUT
+/students/:id
+Admin
+Update student
+DELETE
+/students/:id
+Super Admin
+Soft delete student
+GET
+/students/export?schoolId=&standard=
+Admin
+Export student list as CSV
+5.5 Exams
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/exams?page=1&limit=10
+Admin
+List exams
+GET
+/exams?all=true
+Admin
+All exams (dropdown)
+GET
+/exams/active
+Student
+Get active/upcoming exams for student
+GET
+/exams/:id
+All Roles
+Exam detail
+POST
+/exams
+Super Admin
+Create exam
+PUT
+/exams/:id
+Super Admin
+Update exam
+PUT
+/exams/:id/toggle-result
+Super Admin
+Toggle result publish ON/OFF
+DELETE
+/exams/:id
+Super Admin
+Soft delete exam
+5.6 Questions
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/questions?examId=&subject=&page=1
+Super Admin
+List questions
+GET
+/questions?examId=&all=true
+Super Admin
+All questions of exam
+GET
+/questions/:id
+Super Admin
+Question detail
+POST
+/questions
+Super Admin
+Add question
+PUT
+/questions/:id
+Super Admin
+Update question
+DELETE
+/questions/:id
+Super Admin
+Soft delete question
+POST
+/questions/bulk-upload
+Super Admin
+Upload questions from JSON/CSV
+5.7 Exam Attempts
+Method
+Endpoint
+Auth / Role
+Description
+POST
+/attempts/start
+Student
+Start exam — returns randomized questions
+POST
+/attempts/:id/submit
+Student
+Submit answers — calculates score
+GET
+/attempts/my
+Student
+My attempt history
+GET
+/attempts?examId=&schoolId=
+Admin
+All attempts for an exam (admin view)
+GET
+/attempts/:id
+Admin / Self
+Attempt detail with answers
+5.8 Payments
+Method
+Endpoint
+Auth / Role
+Description
+POST
+/payments/initiate
+Student
+Initiate online payment (returns gateway URL)
+POST
+/payments/webhook
+System
+Payment gateway callback (auto-approves)
+GET
+/payments?schoolId=&examId=&status=&page=1
+Admin
+List payments (filterable)
+GET
+/payments?examId=&schoolId=&all=true
+Admin
+All payments for bulk action
+PUT
+/payments/:id/approve
+Super Admin
+Manually approve cash payment
+PUT
+/payments/:id/reject
+Super Admin
+Reject payment
+PUT
+/payments/bulk-approve
+Super Admin
+Bulk approve selected student payments
+5.9 Results & Rankings
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/results/exam/:examId/overall
+Admin / Student (if published)
+Overall ranking for exam
+GET
+/results/exam/:examId/school/:schoolId
+Admin / Student
+School-wise ranking
+GET
+/results/student/:studentId
+Admin / Self
+All results of a student
+GET
+/results/exam/:examId/my
+Student
+My result for specific exam
+5.10 Videos & Progress
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/videos?page=1&limit=10
+Admin
+List all videos
+GET
+/videos/student
+Student
+Videos with watch status for student
+GET
+/videos/:id
+All
+Video detail with checkpoints
+POST
+/videos
+Super Admin
+Upload video (YouTube URL + checkpoints)
+PUT
+/videos/:id
+Super Admin
+Update video
+DELETE
+/videos/:id
+Super Admin
+Soft delete video
+POST
+/videos/:id/progress
+Student
+Save watch progress
+POST
+/videos/:id/checkpoint
+Student
+Submit checkpoint quiz answers
+5.11 Website Content (Public + Admin)
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/content/banners
+Public
+Get active banners
+POST
+/content/banners
+Super Admin
+Add banner
+PUT
+/content/banners/:id
+Super Admin
+Update banner
+DELETE
+/content/banners/:id
+Super Admin
+Soft delete banner
+GET
+/content/faqs
+Public
+Get active FAQs
+POST
+/content/faqs
+Super Admin
+Add FAQ
+PUT
+/content/faqs/:id
+Super Admin
+Update FAQ
+DELETE
+/content/faqs/:id
+Super Admin
+Soft delete FAQ
+GET
+/content/about
+Public
+Get About Us content
+PUT
+/content/about
+Super Admin
+Update About Us
+POST
+/content/contact
+Public
+Submit contact inquiry
+GET
+/content/contact?page=1&isRead=
+Super Admin
+List contact inquiries
+PUT
+/content/contact/:id/read
+Super Admin
+Mark inquiry as read
+5.12 Dashboard
+Method
+Endpoint
+Auth / Role
+Description
+GET
+/dashboard/super-admin
+Super Admin
+Revenue totals, school-wise counts, payment breakdown
+GET
+/dashboard/school-admin
+School Admin
+Student count, paid/unpaid summary for own school
+6. Frontend Design System
+AI must implement all UI as fully responsive — Mobile (320px+), Tablet (768px+), Laptop (1024px+), Desktop (1280px+). Use Tailwind CSS breakpoints: sm: md: lg: xl: 2xl:
+6.1 Tailwind Breakpoints
+Breakpoint
+Min Width
+Target Device
+(default)
+0px
+Mobile — primary design target
+sm:
+640px
+Large mobile / small tablet
+md:
+768px
+Tablet
+lg:
+1024px
+Laptop
+xl:
+1280px
+Desktop
+2xl:
+1536px
+Large Desktop
+6.2 Color Palette (CSS Variables)
+/* src/index.css */
+:root {
+  --primary: #1F4E79;
+  --primary-mid: #2E75B6;
+  --primary-light: #EBF3FB;
+  --success: #375623;
+  --success-bg: #E2EFDA;
+  --warning: #833C00;
+  --warning-bg: #FCE4D6;
+  --danger: #C00000;
+  --danger-bg: #FFE0E0;
+  --text-main: #1a1a1a;
+  --text-muted: #666666;
+  --border: #CCCCCC;
+  --bg-page: #F8FAFC;
+}
+6.3 Layout Pattern
+Public Pages (Home, About, FAQ, Contact)
+Full-width layout with Navbar + Footer
+Navbar: Logo left, nav links center, Login button right
+Mobile: hamburger menu with drawer
+Hero section with banner carousel
+Admin / School Admin Dashboard
+Sidebar (desktop: fixed 260px wide) + Main content area
+Mobile: sidebar collapses to icon-only or hidden drawer (hamburger)
+Topbar shows: page title, user avatar, logout
+Content area: max-w-7xl centered with responsive padding
+Student Panel
+Simplified top-nav layout (not sidebar) — cleaner exam experience
+Mobile-first: large touch targets, bottom navigation bar on mobile
+6.4 Common Reusable Components (AI must build these)
+Component
+Location
+Props / Behavior
+<DataTable>
+components/common/DataTable.tsx
+columns, data, loading, onRowClick — responsive: horizontal scroll on mobile
+<Pagination>
+components/common/Pagination.tsx
+page, totalPages, hasNext, hasPrev, onPageChange
+<SearchInput>
+components/common/SearchInput.tsx
+debounced search input, onChange(value), placeholder
+<Modal>
+components/common/Modal.tsx
+isOpen, onClose, title, children — backdrop blur, animated
+<ConfirmDialog>
+components/common/ConfirmDialog.tsx
+message, onConfirm, onCancel — used for delete actions
+<Badge>
+components/common/Badge.tsx
+label, variant (success|warning|danger|info)
+<Loader>
+components/common/Loader.tsx
+fullscreen or inline spinner
+<FormField>
+components/common/FormField.tsx
+label, error, children — wraps react-hook-form field
+<PageHeader>
+components/common/PageHeader.tsx
+title, subtitle, actions slot
+<EmptyState>
+components/common/EmptyState.tsx
+icon, message, actionLabel, onAction
+<StatusBadge>
+components/common/StatusBadge.tsx
+paid|unpaid|approved|rejected|pending — color coded
+6.5 TypeScript Types (Core)
+// src/types/index.ts
+export type UserRole = 'super_admin' | 'school_admin' | 'student';
+export interface User {
+  _id: string; name: string; mobile: string; email: string;
+  role: UserRole; schoolId?: string; standard?: string;
+  division?: string; rollNo?: string; isActive: boolean;
+  createdAt: string; updatedAt: string;
+}
+export interface PaginatedResponse<T> {
+  data: T[]; total: number; page: number;
+  limit: number; totalPages: number; hasNext: boolean; hasPrev: boolean;
+}
+export interface ApiResponse<T> { success: boolean; data: T; message?: string; }
+7. All Pages & Routes
+7.1 Public Pages
+Route
+Page Component
+Description
+/
+pages/public/Home.tsx
+Hero banner, platform overview, CTA buttons
+/about
+pages/public/About.tsx
+About us content (from DB via API)
+/faq
+pages/public/FAQ.tsx
+FAQ accordion list (from DB via API)
+/contact
+pages/public/Contact.tsx
+Contact form (name, email, phone, message)
+/login
+pages/public/Login.tsx
+Admin + School Admin login (mobile + password)
+/student-login
+pages/public/StudentLogin.tsx
+Student login (OTR + DOB)
+7.2 Super Admin Pages
+Route
+Page
+Description
+/admin/dashboard
+admin/Dashboard.tsx
+Revenue, counts, payment split chart
+/admin/schools
+admin/Schools/List.tsx
+Schools list with search, pagination
+/admin/schools/create
+admin/Schools/Form.tsx
+Create school form
+/admin/schools/:id/edit
+admin/Schools/Form.tsx
+Edit school form
+/admin/users
+admin/Users/List.tsx
+School admin users list
+/admin/users/create
+admin/Users/Form.tsx
+Create school admin user
+/admin/students
+admin/Students/List.tsx
+All students (filter by school/std/div)
+/admin/students/create
+admin/Students/Form.tsx
+Register student
+/admin/exams
+admin/Exams/List.tsx
+Exams list
+/admin/exams/create
+admin/Exams/Form.tsx
+Create exam
+/admin/exams/:id/questions
+admin/Exams/Questions.tsx
+Question bank for exam
+/admin/payments
+admin/Payments/List.tsx
+Payments (filter + bulk approve)
+/admin/results/:examId
+admin/Results/View.tsx
+Result dashboard with toggle
+/admin/rankings/:examId
+admin/Rankings/View.tsx
+School-wise + overall ranking
+/admin/videos
+admin/Videos/List.tsx
+Video lectures list
+/admin/videos/create
+admin/Videos/Form.tsx
+Upload video with checkpoints
+/admin/content/banners
+admin/Content/Banners.tsx
+Manage hero banners
+/admin/content/faqs
+admin/Content/FAQs.tsx
+Manage FAQs
+/admin/content/about
+admin/Content/About.tsx
+Edit About Us
+/admin/content/inquiries
+admin/Content/Inquiries.tsx
+View contact form submissions
+7.3 School Admin Pages
+Route
+Page
+Description
+/school/dashboard
+school/Dashboard.tsx
+Summary for own school
+/school/students
+school/Students/List.tsx
+Own school students — paid/unpaid filter
+/school/students/create
+school/Students/Form.tsx
+Register student
+/school/students/export
+school/Students/Export.tsx
+Export list (CSV/Print)
+/school/results/:examId
+school/Results/View.tsx
+Results for own school
+/school/rankings/:examId
+school/Rankings/View.tsx
+Rankings for own school
+7.4 Student Pages
+Route
+Page
+Description
+/student/home
+student/Home.tsx
+Dashboard with exam cards + video cards
+/student/exam/:id
+student/Exam/Instructions.tsx
+Pre-exam instructions screen
+/student/exam/:id/start
+student/Exam/Attempt.tsx
+Exam interface (questions, timer)
+/student/exam/:id/result
+student/Exam/Result.tsx
+My result after submission
+/student/videos
+student/Videos/List.tsx
+Video lecture list with watch status
+/student/videos/:id
+student/Videos/Watch.tsx
+Watch video with checkpoint quiz
+/student/profile
+student/Profile.tsx
+View own profile
+8. Authentication & Route Protection
+8.1 JWT Flow
+User logs in → Backend returns { access_token, user }
+Frontend stores token in localStorage + user in Zustand store
+All API requests include Authorization: Bearer <token> via axios interceptor
+On 401 response → clear storage + redirect to /login
+On app load → validate stored token via GET /auth/me
+8.2 Route Guard Components
+// src/components/layout/ProtectedRoute.tsx
+import { useAuthStore } from '@/store/auth';
+export function ProtectedRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
+  const { user, token } = useAuthStore();
+  if (!token) return <Navigate to='/login' />;
+  if (!allowedRoles.includes(user.role)) return <Navigate to='/unauthorized' />;
+  return <Outlet />;
+}
+8.3 Router Setup (App.tsx)
+// Role-based route structure
+<Routes>
+  {/* Public */}
+  <Route path='/' element={<Home />} />
+  <Route path='/login' element={<Login />} />
+  <Route path='/student-login' element={<StudentLogin />} />
+  {/* Super Admin */}
+  <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+    <Route path='/admin/*' element={<AdminLayout />} />
+  </Route>
+  {/* School Admin */}
+  <Route element={<ProtectedRoute allowedRoles={['school_admin']} />}>
+    <Route path='/school/*' element={<SchoolLayout />} />
+  </Route>
+  {/* Student */}
+  <Route element={<ProtectedRoute allowedRoles={['student']} />}>
+    <Route path='/student/*' element={<StudentLayout />} />
+  </Route>
+</Routes>
+9. VPS Deployment
+Frontend: exam.yourdomain.com  |  Backend API: api.yourdomain.com  |  CORS: backend allows only frontend subdomain
+9.1 VPS Architecture
+Service
+Host
+Port
+Process Manager
+Frontend (React build)
+exam.yourdomain.com
+Nginx serves /dist
+Nginx
+Backend (FastAPI)
+api.yourdomain.com
+8000 (proxied)
+pm2 or systemd + uvicorn
+MongoDB
+localhost (VPS)
+27017
+systemd
+SSL
+Both subdomains
+443
+Certbot (Let's Encrypt)
+9.2 Nginx Config — Frontend
+# /etc/nginx/sites-available/exam.yourdomain.com
+server {
+    listen 80;
+    server_name exam.yourdomain.com;
+    root /var/www/exam-platform/frontend/dist;
+    index index.html;
+    location / {
+        try_files $uri $uri/ /index.html;  # SPA fallback
+    }
+}
+9.3 Nginx Config — Backend API
+# /etc/nginx/sites-available/api.yourdomain.com
+server {
+    listen 80;
+    server_name api.yourdomain.com;
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+9.4 Start Backend with PM2
+# Install pm2
+npm install -g pm2
+# Start FastAPI
+pm2 start 'uvicorn app.main:app --host 0.0.0.0 --port 8000' --name exam-backend
+pm2 save
+pm2 startup
+9.5 Build & Deploy Frontend
+cd frontend
+npm run build          # generates dist/
+cp -r dist /var/www/exam-platform/frontend/
+nginx -s reload
+9.6 CORS Configuration (Backend)
+# app/main.py
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.ALLOWED_ORIGINS.split(','),  # from .env
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
+10. AI Prompt Instructions (For Code Generation)
+Give this entire document to the AI. The AI must follow ALL guidelines in this document. The sections below are direct instructions for the AI when generating code.
+10.1 Master Prompt Template
+You are building a Competitive Exam Platform for school students.
+TECH STACK:
+- Backend: Python FastAPI + MongoDB (Beanie ODM) + JWT Auth
+- Frontend: React 18 + TypeScript + Vite + TailwindCSS + shadcn/ui
+- Database: MongoDB with soft delete, timestamps, no versionKey
+RULES YOU MUST FOLLOW:
+1. All MongoDB models extend BaseDocument with isActive, createdAt, updatedAt
+2. isActive=False = soft delete. NEVER hard delete. Always filter isActive=True
+3. All list endpoints support ?page=1&limit=10&search= AND ?all=true (for dropdowns)
+4. ?all=true returns { data: [], total: N } without pagination
+5. All API responses wrapped in: { success: bool, data: any, message?: str }
+6. Frontend uses axios instance from src/api/client.ts that reads VITE_API_URL from .env
+7. NO hardcoded URLs or ports anywhere in frontend code
+8. All components fully responsive: mobile (320px) to desktop (1280px+)
+9. Use Tailwind breakpoints: sm: md: lg: xl:
+10. Common CRUD operations use the shared getList, getById, create, update, remove
+    functions from src/api/common.ts
+11. Pagination via usePagination hook (src/hooks/usePagination.ts)
+12. Route protection via ProtectedRoute component with role-based access
+13. Student login uses OTR (8-digit) + DOB. Admin login uses mobile + password
+14. When backend runs on api.yourdomain.com, all CORS is already handled.
+    Frontend env: VITE_API_URL=https://api.yourdomain.com
+10.2 Module-by-Module Prompt Starters
+Backend: New Module
+Using the existing BaseDocument pattern, create the [MODULE_NAME] module.
+Include: model, pydantic schemas, service layer, router with full CRUD.
+Support pagination (?page, ?limit, ?search) and ?all=true for dropdowns.
+All deletes must be soft delete (isActive=False). Follow existing patterns.
+Frontend: New Page
+Create the [PAGE_NAME] page in React TypeScript.
+Use TailwindCSS + shadcn/ui. Must be fully responsive (mobile to desktop).
+Use usePagination hook for list data. Use react-hook-form + zod for forms.
+Use common components: DataTable, Pagination, SearchInput, Modal, Badge.
+All API calls via src/api/common.ts functions (getList, create, update, remove).
+Frontend: New Form
+Create a [FORM_NAME] form using react-hook-form + zod validation.
+Fields: [LIST FIELDS]. Use FormField wrapper component.
+On submit: call create() or update() from src/api/common.ts.
+Show toast notification on success/error. Close modal or redirect on success.
+10.3 Website Content Pages Prompt
+Build the public website pages for the Competitive Exam Platform.
+These pages are visible to all visitors (no login required).
+Pages: Home, About Us, FAQ, Contact.
+Data source: All content comes from the backend API (not hardcoded).
+  - Home: GET /api/v1/content/banners (banner carousel)
+  - About Us: GET /api/v1/content/about
+  - FAQ: GET /api/v1/content/faqs (accordion)
+  - Contact: POST /api/v1/content/contact (form submission)
+In Admin panel (/admin/content/*):
+  - Banners: list, add, edit, soft-delete with image URL
+  - FAQs: list, add, edit, soft-delete, reorder
+  - About Us: rich text editor to update content
+  - Inquiries: list submissions, mark as read, paginated
+All admin CRUD follows the common pattern with pagination.
+10.4 Checklist for AI Before Generating Code
+Does every model have isActive, createdAt, updatedAt?
+Does every list endpoint support both pagination AND ?all=true?
+Are all deletes soft delete (isActive=False, never .delete())?
+Does the frontend axios instance use VITE_API_URL from .env?
+Are all Tailwind classes responsive (sm: md: lg: xl:)?
+Does every protected route have role check via ProtectedRoute?
+Are common components used (DataTable, Pagination, Modal)?
+Is react-hook-form + zod used for all forms?
+Are toast notifications shown on API success/error?
+Does the backend have CORS configured from .env ALLOWED_ORIGINS?
+11. Quick Reference Cheat Sheet
+11.1 Role Permissions Summary
+Feature
+Super Admin
+School Admin
+Student
+Manage Schools
+Full CRUD
+View own school
+No
+Manage School Admins
+Full CRUD
+No
+No
+Register Students
+All schools
+Own school only
+Self-register
+Payment Approval (Cash)
+Yes
+No
+No
+Create Exams
+Yes
+No
+No
+Add Questions
+Yes
+No
+No
+Take Exam
+No
+No
+Yes
+View Results
+All
+Own school only
+Own result only
+Publish Results
+Yes (toggle)
+No
+No
+Upload Videos
+Yes
+No
+No
+Watch Videos
+No
+No
+Yes
+Website Content
+Full CRUD
+No
+View only
+Dashboard
+Full platform
+Own school only
+No
+11.2 API Response Conventions
+Scenario
+HTTP Status
+Response Body
+Success (data)
+200
+{ success: true, data: {...} }
+Success (created)
+201
+{ success: true, data: {...}, message: "Created" }
+Success (no content)
+200
+{ success: true, message: "Done" }
+Not found
+404
+{ success: false, message: "Not found" }
+Unauthorized
+401
+{ success: false, message: "Unauthorized" }
+Forbidden
+403
+{ success: false, message: "Forbidden" }
+Validation error
+422
+{ detail: [...pydantic errors] }
+Server error
+500
+{ success: false, message: "Internal error" }
+11.3 Pagination Defaults
+Parameter
+Default
+Notes
+page
+1
+Starts at 1, not 0
+limit
+10
+Records per page; frontend can change (10/25/50)
+search
+""
+Empty string = no search filter
+all
+false
+Set true for dropdown data (no pagination)
+This document is a complete AI prompt guide for building the Competitive Exam Platform. Provide this document to any AI coding assistant to get consistent, production-ready code.
