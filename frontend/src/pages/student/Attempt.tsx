@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getById, create, getList } from '@/api/common';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Loader } from '@/components/common/Loader';
-import { ArrowLeft, Clock, Award, ShieldAlert, CheckCircle, ChevronRight, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, Clock, Award, ShieldAlert, CheckCircle, ChevronRight, ChevronLeft, X, EyeOff } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 
 interface ExamDetails {
@@ -17,11 +17,26 @@ interface ExamDetails {
   language: string;
 }
 
+interface StatementItem {
+  text_en: string;
+  text_gu?: string;
+}
+
+interface MatchColumnItem {
+  key: string;
+  text_en: string;
+  text_gu?: string;
+}
+
 interface QuestionItem {
   id: string;
   subject: string;
+  questionType: 'mcq' | 'statement' | 'pairs';
   questionText_en: string;
   questionText_gu?: string;
+  statements?: StatementItem[];
+  matchColumnL?: MatchColumnItem[];
+  matchColumnR?: MatchColumnItem[];
   options: { key: string; text_en: string; text_gu?: string }[];
 }
 
@@ -38,6 +53,7 @@ export function StudentAttemptExam() {
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [activeQIdx, setActiveQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({}); // { questionId: "A" }
+  const [eliminatedOptions, setEliminatedOptions] = useState<Record<string, Set<string>>>({}); // { questionId: Set("B", "C") }
   const [timeLeft, setTimeLeft] = useState(0); // in seconds
   const [initialTime, setInitialTime] = useState(0);
   
@@ -86,8 +102,9 @@ export function StudentAttemptExam() {
       const qRes = await getList(`/attempts/questions/${attId}`);
       setQuestions(qRes.data.data);
       
-      // Reset answers map
+      // Reset answers and eliminated maps
       setAnswers({});
+      setEliminatedOptions({});
       setActiveQIdx(0);
       setStep('taking');
     } catch (e: any) {
@@ -98,10 +115,36 @@ export function StudentAttemptExam() {
   };
 
   const handleSelectOption = (qId: string, optKey: string) => {
+    // Un-eliminate this option if it was eliminated
+    setEliminatedOptions(prev => {
+      const newSet = new Set(prev[qId] || []);
+      newSet.delete(optKey);
+      return { ...prev, [qId]: newSet };
+    });
     setAnswers(prev => ({
       ...prev,
       [qId]: optKey
     }));
+  };
+
+  const handleToggleElimination = (qId: string, optKey: string) => {
+    // Prevent eliminating the already-selected answer
+    if (answers[qId] === optKey) return;
+
+    setEliminatedOptions(prev => {
+      const newSet = new Set(prev[qId] || []);
+      if (newSet.has(optKey)) {
+        newSet.delete(optKey);
+      } else {
+        newSet.add(optKey);
+      }
+      // Return empty object if set is empty to keep state clean
+      if (newSet.size === 0) {
+        const { [qId]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [qId]: newSet };
+    });
   };
 
   const handleSubmitExam = async () => {
@@ -135,6 +178,11 @@ export function StudentAttemptExam() {
     return `${mins.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const currentQuestion = questions[activeQIdx];
+  const isEliminated = (qId: string, optKey: string) => {
+    return eliminatedOptions[qId]?.has(optKey) || false;
+  };
+
   if (loading) return <Loader />;
   if (!exam) return <div>Exam not found.</div>;
 
@@ -161,6 +209,7 @@ export function StudentAttemptExam() {
               <li>Negative Marks per Incorrect Answer: <span className="font-bold text-slate-900">-{exam.negativeMark}</span></li>
               <li>Total Questions: <span className="font-bold text-slate-900">{exam.totalQuestions}</span></li>
               <li>Duration: <span className="font-bold text-slate-900">{exam.totalQuestions * 2} minutes</span></li>
+              <li>You can eliminate options to narrow down choices. Eliminated options are visually marked but can be restored.</li>
               <li>Do not refresh the page or exit the browser tab. Doing so will submit the exam automatically.</li>
             </ul>
           </div>
@@ -175,7 +224,7 @@ export function StudentAttemptExam() {
       )}
 
       {/* STEP 2: ACTIVE EXAM SIMULATOR */}
-      {step === 'taking' && questions.length > 0 && (
+      {step === 'taking' && questions.length > 0 && currentQuestion && (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Main Question view */}
           <div className="lg:col-span-3 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-6">
@@ -191,45 +240,132 @@ export function StudentAttemptExam() {
             {/* Question Text */}
             <div className="space-y-4">
               <div className="text-sm font-semibold text-slate-700 bg-slate-50 px-3 py-1.5 rounded-lg border w-fit">
-                Subject: {questions[activeQIdx].subject}
+                Subject: {currentQuestion.subject}
               </div>
               
               <div className="space-y-2">
                 <p className="text-base font-bold text-slate-900 leading-relaxed">
-                  {questions[activeQIdx].questionText_en}
+                  {currentQuestion.questionText_en}
                 </p>
-                {questions[activeQIdx].questionText_gu && (
+                {currentQuestion.questionText_gu && (
                   <p className="text-base font-bold text-primary leading-relaxed border-t border-slate-50 pt-2">
-                    {questions[activeQIdx].questionText_gu}
+                    {currentQuestion.questionText_gu}
                   </p>
                 )}
               </div>
+
+              {/* Statement-based rendering */}
+              {currentQuestion.questionType === 'statement' && currentQuestion.statements && (
+                <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-100 space-y-2">
+                  {currentQuestion.statements.map((stmt, idx) => (
+                    <div key={idx} className="flex gap-3">
+                      <span className="text-sm font-bold text-amber-700 mt-0.5">{idx + 1}.</span>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-slate-800">{stmt.text_en}</p>
+                        {stmt.text_gu && (
+                          <p className="text-sm text-primary/80">{stmt.text_gu}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Match-the-Pairs rendering */}
+              {currentQuestion.questionType === 'pairs' && currentQuestion.matchColumnL && currentQuestion.matchColumnR && (
+                <div className="bg-violet-50/50 p-4 rounded-xl border border-violet-100">
+                  <div className="grid grid-cols-2 gap-4">
+                    {/* Left Column */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-violet-700 uppercase tracking-wider mb-2">Column L</p>
+                      {currentQuestion.matchColumnL.map((item) => (
+                        <div key={item.key} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-violet-100">
+                          <span className="w-6 h-6 rounded bg-violet-100 text-violet-700 flex items-center justify-center text-xs font-bold">{item.key}</span>
+                          <div className="flex flex-col">
+                            <span className="text-sm text-slate-800">{item.text_en}</span>
+                            {item.text_gu && <span className="text-xs text-primary/80">{item.text_gu}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Right Column */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-violet-700 uppercase tracking-wider mb-2">Column R</p>
+                      {currentQuestion.matchColumnR.map((item) => (
+                        <div key={item.key} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-violet-100">
+                          <span className="w-6 h-6 rounded bg-violet-100 text-violet-700 flex items-center justify-center text-xs font-bold">{item.key}</span>
+                          <div className="flex flex-col">
+                            <span className="text-sm text-slate-800">{item.text_en}</span>
+                            {item.text_gu && <span className="text-xs text-primary/80">{item.text_gu}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* MCQ Options */}
+            {/* MCQ Options with Elimination */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-              {questions[activeQIdx].options.map((opt) => {
-                const isSelected = answers[questions[activeQIdx].id] === opt.key;
+              {currentQuestion.options.map((opt) => {
+                const qId = currentQuestion.id;
+                const isSelected = answers[qId] === opt.key;
+                const eliminated = isEliminated(qId, opt.key);
                 return (
-                  <button
+                  <div
                     key={opt.key}
-                    onClick={() => handleSelectOption(questions[activeQIdx].id, opt.key)}
-                    className={`p-4 rounded-xl border text-left font-semibold text-sm transition-all flex items-center space-x-3 ${
-                      isSelected
+                    className={`relative group rounded-xl border transition-all ${
+                      eliminated
+                        ? 'line-through opacity-40 bg-slate-50 border-slate-100 pointer-events-none'
+                        : isSelected
                         ? 'border-primary bg-primary-light text-primary shadow-xs'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                     }`}
                   >
-                    <span className={`w-6 h-6 rounded-full flex items-center justify-center border font-bold text-xs ${
-                      isSelected ? 'bg-primary border-primary text-white' : 'border-slate-300 text-slate-500'
-                    }`}>
-                      {opt.key}
-                    </span>
-                    <div className="flex flex-col">
-                      <span>{opt.text_en}</span>
-                      {opt.text_gu && <span className="text-xs text-primary/80 mt-0.5">{opt.text_gu}</span>}
-                    </div>
-                  </button>
+                    {/* Elimination toggle button */}
+                    {!eliminated && !isSelected && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleElimination(qId, opt.key);
+                        }}
+                        className="absolute top-2 right-2 p-1 rounded-md text-slate-400 hover:text-danger hover:bg-danger-bg transition opacity-0 group-hover:opacity-100 focus:opacity-100"
+                        title="Eliminate option"
+                      >
+                        <EyeOff className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {eliminated && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleElimination(qId, opt.key);
+                        }}
+                        className="absolute top-2 right-2 p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition"
+                        title="Restore option"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleSelectOption(qId, opt.key)}
+                      disabled={eliminated}
+                      className="w-full p-4 text-left font-semibold text-sm flex items-center space-x-3 rounded-xl"
+                    >
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center border font-bold text-xs shrink-0 ${
+                        isSelected ? 'bg-primary border-primary text-white' : 'border-slate-300 text-slate-500'
+                      }`}>
+                        {opt.key}
+                      </span>
+                      <div className="flex flex-col">
+                        <span>{opt.text_en}</span>
+                        {opt.text_gu && <span className="text-xs text-primary/80 mt-0.5">{opt.text_gu}</span>}
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>

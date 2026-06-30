@@ -43,9 +43,10 @@ api.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401) {
       localStorage.clear();
-      // Only redirect if not already on login page
-      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/student-login')) {
-        window.location.href = '/login';
+      // Only redirect if not already on a login page
+      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/adminlogin')) {
+        const isAdminPath = window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/school');
+        window.location.href = isAdminPath ? '/adminlogin' : '/login';
       }
     }
     return Promise.reject(err);

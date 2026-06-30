@@ -21,7 +21,7 @@ def user_to_response(user: User) -> UserResponse:
         mobile=user.mobile,
         email=user.email,
         role=user.role,
-        schoolId=user.schoolId,
+        schoolId=str(user.schoolId) if user.schoolId else None,
         standard=user.standard,
         division=user.division,
         rollNo=user.rollNo,

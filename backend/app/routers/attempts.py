@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from typing import Optional, List
+from typing import Optional, List, Dict
 import random
 from datetime import datetime
 from app.models.attempt import ExamAttempt
@@ -7,6 +7,7 @@ from app.models.exam import Exam
 from app.models.question import Question
 from app.models.payment import Payment
 from app.models.user import User
+from app.models.school import School
 from app.schemas.schemas import AttemptStart, AttemptSubmit
 from app.schemas.auth import ApiResponse
 from app.utils.auth_deps import get_current_user, RoleChecker
@@ -80,16 +81,61 @@ async def get_attempt_questions(attempt_id: str, current_user = Depends(get_curr
         
     if attempt.submittedAt:
         raise HTTPException(status_code=400, detail="Attempt is already submitted")
-        
-    # Fetch questions
-    questions = await Question.find(Question.examId == attempt.examId, Question.isActive == True).to_list()
     
-    # Shuffle questions to prevent cheating
-    random.shuffle(questions)
+    # Fetch exam configuration
+    exam = await Exam.get(attempt.examId)
+    if not exam or not exam.isActive:
+        raise HTTPException(status_code=404, detail="Exam not found")
+        
+    selected_questions: List[Question] = []
+    
+    if attempt.questionIds and len(attempt.questionIds) > 0:
+        from beanie import PydanticObjectId
+        q_ids = [PydanticObjectId(qid) for qid in attempt.questionIds]
+        db_questions = await Question.find(Question.id.in_(q_ids), Question.isActive == True).to_list()
+        q_map = {str(q.id): q for q in db_questions}
+        selected_questions = [q_map[qid] for qid in attempt.questionIds if qid in q_map]
+    else:
+        if exam.subjectDistribution:
+            subjects_needed = list(exam.subjectDistribution.keys())
+            all_questions = await Question.find(Question.subject.in_(subjects_needed), Question.isActive == True).to_list()
+        else:
+            all_questions = await Question.find(Question.isActive == True).to_list()
+            
+        questions_by_subject: Dict[str, List[Question]] = {}
+        for q in all_questions:
+            questions_by_subject.setdefault(q.subject, []).append(q)
+            
+        if exam.subjectDistribution:
+            for subject, allocated_count in exam.subjectDistribution.items():
+                pool = questions_by_subject.get(subject, [])
+                if len(pool) <= allocated_count:
+                    selected_questions.extend(pool)
+                    questions_by_subject[subject] = []
+                else:
+                    sampled = random.sample(pool, allocated_count)
+                    selected_questions.extend(sampled)
+                    sampled_set = set(id(q) for q in sampled)
+                    questions_by_subject[subject] = [q for q in pool if id(q) not in sampled_set]
+            
+            deficit = exam.totalQuestions - len(selected_questions)
+            if deficit > 0:
+                fallback_pool = []
+                for pool in questions_by_subject.values():
+                    fallback_pool.extend(pool)
+                random.shuffle(fallback_pool)
+                selected_questions.extend(fallback_pool[:deficit])
+        else:
+            random.shuffle(all_questions)
+            selected_questions = all_questions[:exam.totalQuestions]
+            
+        random.shuffle(selected_questions)
+        attempt.questionIds = [str(q.id) for q in selected_questions]
+        await attempt.save()
     
     # Sanitize questions (remove correctOption before sending to client)
     sanitized_questions = []
-    for q in questions:
+    for q in selected_questions:
         q_dict = q.model_dump()
         q_dict["id"] = str(q.id)
         q_dict.pop("correctOption", None)  # Remove correct option!
@@ -113,8 +159,13 @@ async def submit_attempt(id: str, body: AttemptSubmit, current_user = Depends(ge
     if not exam or not exam.isActive:
         raise HTTPException(status_code=404, detail="Exam not found")
         
-    # Fetch all questions for this exam
-    questions = await Question.find(Question.examId == attempt.examId, Question.isActive == True).to_list()
+    # Fetch all questions that were generated or answered in this attempt
+    from beanie import PydanticObjectId
+    if attempt.questionIds:
+        q_ids = [PydanticObjectId(qid) for qid in attempt.questionIds]
+    else:
+        q_ids = [PydanticObjectId(ans["questionId"]) for ans in body.answers if ans.get("questionId")]
+    questions = await Question.find(Question.id.in_(q_ids), Question.isActive == True).to_list()
     questions_map = {str(q.id): q for q in questions}
     
     score = 0.0
@@ -234,11 +285,20 @@ async def get_attempt(id: str, current_user = Depends(get_current_user)):
     # Fetch questions to show correctness (only if result is published or admin is viewing)
     questions_data = []
     if current_user.role != "student" or (exam and exam.isResultPublished):
-        questions = await Question.find(Question.examId == attempt.examId, Question.isActive == True).to_list()
+        from beanie import PydanticObjectId
+        if attempt.questionIds:
+            q_ids = [PydanticObjectId(qid) for qid in attempt.questionIds]
+        else:
+            q_ids = [PydanticObjectId(ans["questionId"]) for ans in attempt.answers if ans.get("questionId")]
+        questions = await Question.find(Question.id.in_(q_ids), Question.isActive == True).to_list()
         questions_map = {str(q.id): q.model_dump() for q in questions}
-        for q_id, q in questions_map.items():
-            q["id"] = q_id
-            questions_data.append(q)
+        
+        ordered_ids = attempt.questionIds if attempt.questionIds else [str(qid) for qid in q_ids]
+        for q_id in ordered_ids:
+            if q_id in questions_map:
+                q = questions_map[q_id]
+                q["id"] = q_id
+                questions_data.append(q)
             
     att_dict = attempt.model_dump()
     att_dict["id"] = str(attempt.id)

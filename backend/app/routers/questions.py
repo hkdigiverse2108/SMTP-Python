@@ -49,17 +49,24 @@ async def get_question(id: str, current_user = Depends(super_admin_only)):
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_question(body: QuestionCreate, current_user = Depends(super_admin_only)):
-    # Verify exam exists
-    exam = await Exam.get(body.examId)
-    if not exam or not exam.isActive:
-        raise HTTPException(status_code=404, detail="Exam not found")
+    exam_id = None
+    if body.examId:
+        from beanie import PydanticObjectId
+        exam = await Exam.get(body.examId)
+        if not exam or not exam.isActive:
+            raise HTTPException(status_code=404, detail="Exam not found")
+        exam_id = PydanticObjectId(body.examId)
         
     question = Question(
-        examId=body.examId,
+        examId=exam_id,
         subject=body.subject,
         categoryType=body.categoryType,
+        questionType=body.questionType,
         questionText_en=body.questionText_en,
         questionText_gu=body.questionText_gu,
+        statements=body.statements,
+        matchColumnL=body.matchColumnL,
+        matchColumnR=body.matchColumnR,
         options=body.options,
         correctOption=body.correctOption
     )
@@ -73,6 +80,18 @@ async def update_question(id: str, body: QuestionUpdate, current_user = Depends(
         raise HTTPException(status_code=404, detail="Question not found")
         
     update_data = body.model_dump(exclude_unset=True)
+    
+    # If examId is in the update data, resolve it safely
+    if "examId" in update_data:
+        if update_data["examId"]:
+            from beanie import PydanticObjectId
+            exam = await Exam.get(update_data["examId"])
+            if not exam or not exam.isActive:
+                raise HTTPException(status_code=404, detail="Exam not found")
+            update_data["examId"] = PydanticObjectId(update_data["examId"])
+        else:
+            update_data["examId"] = None
+
     for k, v in update_data.items():
         setattr(question, k, v)
         
@@ -97,20 +116,27 @@ async def bulk_upload(
     if not body:
         raise HTTPException(status_code=400, detail="Empty list provided")
         
+    from beanie import PydanticObjectId
     questions_to_insert = []
-    # Verify exam exists for the first question to check
-    exam_id = body[0].examId
-    exam = await Exam.get(exam_id)
-    if not exam or not exam.isActive:
-        raise HTTPException(status_code=404, detail=f"Exam with ID {exam_id} not found")
 
     for item in body:
+        exam_id = None
+        if item.examId:
+            exam = await Exam.get(item.examId)
+            if not exam or not exam.isActive:
+                raise HTTPException(status_code=404, detail=f"Exam with ID {item.examId} not found")
+            exam_id = PydanticObjectId(item.examId)
+
         q = Question(
-            examId=item.examId,
+            examId=exam_id,
             subject=item.subject,
             categoryType=item.categoryType,
+            questionType=item.questionType,
             questionText_en=item.questionText_en,
             questionText_gu=item.questionText_gu,
+            statements=item.statements,
+            matchColumnL=item.matchColumnL,
+            matchColumnR=item.matchColumnR,
             options=item.options,
             correctOption=item.correctOption
         )

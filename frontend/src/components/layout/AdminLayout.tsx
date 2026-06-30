@@ -4,7 +4,7 @@ import { useAuthStore } from '@/store/auth';
 import {
   LayoutDashboard, School, Users, GraduationCap, FileSpreadsheet,
   DollarSign, Video, Image, HelpCircle, FileText, Mail, LogOut, Menu, X, KeyRound,
-  Eye, EyeOff, User, Trophy
+  Eye, EyeOff, User, Trophy, BookOpen
 } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { FormField } from '@/components/common/FormField';
@@ -94,6 +94,8 @@ export function AdminLayout() {
     { name: 'School Admins', path: '/admin/users', icon: Users },
     { name: 'Students', path: '/admin/students', icon: GraduationCap },
     { name: 'Exams', path: '/admin/exams', icon: FileSpreadsheet },
+    { name: 'Questions', path: '/admin/questions', icon: HelpCircle },
+    { name: 'Subjects', path: '/admin/subjects', icon: BookOpen },
     { name: 'Results & Rankings', path: '/admin/results', icon: Trophy },
     { name: 'Payments', path: '/admin/payments', icon: DollarSign },
     { name: 'Videos', path: '/admin/videos', icon: Video },
@@ -105,7 +107,7 @@ export function AdminLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/adminlogin');
   };
 
   return (

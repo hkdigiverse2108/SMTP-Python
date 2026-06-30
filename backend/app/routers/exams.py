@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from typing import Optional
+from typing import Optional, Dict
 from datetime import datetime
 from app.models.exam import Exam
 from app.models.payment import Payment
@@ -75,7 +75,8 @@ async def create_exam(body: ExamCreate, current_user = Depends(super_admin_only)
         totalQuestions=body.totalQuestions,
         positiveMark=body.positiveMark,
         negativeMark=body.negativeMark,
-        language=body.language
+        language=body.language,
+        subjectDistribution=body.subjectDistribution
     )
     await exam.insert()
     return {"success": True, "data": exam, "message": "Created"}

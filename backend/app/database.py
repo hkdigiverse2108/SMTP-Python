@@ -9,6 +9,7 @@ from app.models.attempt import ExamAttempt
 from app.models.payment import Payment
 from app.models.video import Video, VideoProgress
 from app.models.content import Banner, FAQ, AboutUs, ContactInquiry
+from app.models.subject import Subject
 
 async def init_db():
     client = AsyncIOMotorClient(settings.MONGODB_URI)
@@ -26,6 +27,7 @@ async def init_db():
             Banner,
             FAQ,
             AboutUs,
-            ContactInquiry
+            ContactInquiry,
+            Subject
         ]
     )

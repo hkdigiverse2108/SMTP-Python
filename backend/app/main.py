@@ -23,6 +23,7 @@ from app.routers.results import router as results_router
 from app.routers.videos import router as videos_router
 from app.routers.content import router as content_router
 from app.routers.dashboard import router as dashboard_router
+from app.routers.subjects import router as subjects_router
 
 app = FastAPI(
     title="Competitive Exam Platform API",
@@ -43,6 +44,7 @@ app.include_router(results_router)
 app.include_router(videos_router)
 app.include_router(content_router)
 app.include_router(dashboard_router)
+app.include_router(subjects_router)
 
 # CORS middleware configuration
 app.add_middleware(

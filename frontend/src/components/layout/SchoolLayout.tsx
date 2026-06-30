@@ -94,7 +94,7 @@ export function SchoolLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/adminlogin');
   };
 
   return (

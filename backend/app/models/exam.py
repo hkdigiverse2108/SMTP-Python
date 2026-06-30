@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional, Dict
 from app.models.base import BaseDocument
 
 class Exam(BaseDocument):
@@ -12,6 +13,7 @@ class Exam(BaseDocument):
     negativeMark: float = 0.0
     language: str = "en"  # en | gu | both
     isResultPublished: bool = False
+    subjectDistribution: Optional[Dict[str, int]] = None  # e.g., {"Maths": 40, "Science": 30, "English": 30}
 
     class Settings(BaseDocument.Settings):
         name = "exams"

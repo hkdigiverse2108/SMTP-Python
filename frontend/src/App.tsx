@@ -28,6 +28,9 @@ import { Payments as AdminPayments } from '@/pages/admin/Payments';
 import { Videos as AdminVideos } from '@/pages/admin/Videos';
 import { Content as AdminContent } from '@/pages/admin/Content';
 import { Results as AdminResults } from '@/pages/admin/Results';
+import { Subjects as AdminSubjects } from '@/pages/admin/Subjects';
+import { QuestionsOverview as AdminQuestionsOverview } from '@/pages/admin/QuestionsOverview';
+import { QuestionForm as AdminQuestionForm } from '@/pages/admin/QuestionForm';
 
 // School Admin Pages
 import { SchoolDashboard } from '@/pages/school/Dashboard';
@@ -59,8 +62,8 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/student-login" element={<StudentLogin />} />
+          <Route path="/login" element={<StudentLogin />} />
+          <Route path="/adminlogin" element={<Login />} />
 
           {/* Super Admin Protected Pages */}
           <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
@@ -72,6 +75,10 @@ function App() {
               <Route path="students" element={<AdminStudents />} />
               <Route path="exams" element={<AdminExams />} />
               <Route path="exams/:examId/questions" element={<AdminQuestions />} />
+              <Route path="questions" element={<AdminQuestionsOverview />} />
+              <Route path="questions/new" element={<AdminQuestionForm />} />
+              <Route path="questions/:id/edit" element={<AdminQuestionForm />} />
+              <Route path="subjects" element={<AdminSubjects />} />
               <Route path="results" element={<AdminResults />} />
               <Route path="payments" element={<AdminPayments />} />
               <Route path="videos" element={<AdminVideos />} />

@@ -73,6 +73,7 @@ class ExamCreate(BaseModel):
     positiveMark: float = 1.0
     negativeMark: float = 0.0
     language: str = "en"  # en | gu | both
+    subjectDistribution: Optional[Dict[str, int]] = None
 
 class ExamUpdate(BaseModel):
     title: Optional[str] = None
@@ -84,22 +85,32 @@ class ExamUpdate(BaseModel):
     positiveMark: Optional[float] = None
     negativeMark: Optional[float] = None
     language: Optional[str] = None
+    subjectDistribution: Optional[Dict[str, int]] = None
 
 # Question Schemas
 class QuestionCreate(BaseModel):
-    examId: str
+    examId: Optional[str] = None
     subject: str
     categoryType: str  # easy | medium | hard
+    questionType: str = "mcq"  # mcq | statement | pairs
     questionText_en: str
     questionText_gu: Optional[str] = None
+    statements: Optional[List[Dict[str, str]]] = None
+    matchColumnL: Optional[List[Dict[str, str]]] = None
+    matchColumnR: Optional[List[Dict[str, str]]] = None
     options: List[Dict[str, str]]  # [{"key": "A", "text_en": "...", "text_gu": "..."}]
     correctOption: str  # A | B | C | D
 
 class QuestionUpdate(BaseModel):
+    examId: Optional[str] = None
     subject: Optional[str] = None
     categoryType: Optional[str] = None
+    questionType: Optional[str] = None
     questionText_en: Optional[str] = None
     questionText_gu: Optional[str] = None
+    statements: Optional[List[Dict[str, str]]] = None
+    matchColumnL: Optional[List[Dict[str, str]]] = None
+    matchColumnR: Optional[List[Dict[str, str]]] = None
     options: Optional[List[Dict[str, str]]] = None
     correctOption: Optional[str] = None
 
@@ -163,4 +174,12 @@ class ApiResponse(BaseModel):
     success: bool
     data: Optional[Any] = None
     message: Optional[str] = None
+
+# Subject Schemas
+class SubjectCreate(BaseModel):
+    name: str
+
+class SubjectUpdate(BaseModel):
+    name: str
+
 

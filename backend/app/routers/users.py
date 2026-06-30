@@ -99,7 +99,7 @@ async def create_user(body: UserCreate, current_user = Depends(admin_only)):
           </div>
           <p style="color: #475569; font-size: 16px; line-height: 1.5;">To sign in to your admin panel, please click the button below:</p>
           <div style="text-align: center; margin: 30px 0;">
-            <a href="{settings.FRONTEND_URL}/login" style="background-color: #3b82f6; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">Go to Login Dashboard</a>
+            <a href="{settings.FRONTEND_URL}/adminlogin" style="background-color: #3b82f6; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">Go to Login Dashboard</a>
           </div>
           <p style="color: #94a3b8; font-size: 12px; text-align: center; margin-top: 40px; border-top: 1px solid #e2e8f0; padding-top: 15px;">Please change your password after logging in for the first time.</p>
         </div>

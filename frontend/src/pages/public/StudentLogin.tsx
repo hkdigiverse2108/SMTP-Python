@@ -118,7 +118,7 @@ export function StudentLogin() {
 
         <div className="mt-6 pt-6 border-t border-slate-100 text-center">
           <Link
-            to="/login"
+            to="/adminlogin"
             className="inline-flex items-center text-sm font-semibold text-slate-600 hover:text-slate-900 transition"
           >
             Are you an Administrator? Log in here <ArrowRight className="h-4 w-4 ml-1.5" />

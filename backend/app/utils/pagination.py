@@ -26,7 +26,8 @@ async def get_paginated_list(
             # Or use standard python syntax: getattr(model, field).match(f"(?i){search}")
             attr = getattr(model, field, None)
             if attr:
-                search_filters.append(attr.match(search, options="i"))
+                from beanie.operators import RegEx
+                search_filters.append(RegEx(attr, search, options="i"))
         
         # Combine search filters using Or if multiple
         if search_filters:

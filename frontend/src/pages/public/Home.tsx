@@ -46,16 +46,10 @@ export function Home() {
             <Link to="/faq" className="text-sm font-semibold text-slate-600 hover:text-slate-900">FAQ</Link>
             <Link to="/contact" className="text-sm font-semibold text-slate-600 hover:text-slate-900">Contact</Link>
             <Link
-              to="/student-login"
-              className="inline-flex items-center justify-center rounded-lg bg-primary-light px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-light/80 transition"
-            >
-              Student Login
-            </Link>
-            <Link
               to="/login"
               className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-mid transition shadow-sm"
             >
-              Admin Login
+              Student Login
             </Link>
           </div>
         </div>
@@ -85,7 +79,7 @@ export function Home() {
                     </p>
                     <div className="flex justify-center space-x-4">
                       <Link
-                        to="/student-login"
+                        to="/login"
                         className="bg-primary hover:bg-primary-mid text-white px-6 py-3 rounded-lg font-semibold text-base transition shadow-md flex items-center"
                       >
                         Get Started <ChevronRight className="h-5 w-5 ml-1" />
@@ -107,7 +101,7 @@ export function Home() {
               </p>
               <div className="flex justify-center space-x-4">
                 <Link
-                  to="/student-login"
+                  to="/login"
                   className="bg-white text-primary hover:bg-slate-50 px-6 py-3 rounded-lg font-bold text-base transition shadow-md flex items-center"
                 >
                   Start Testing Now <ChevronRight className="h-5 w-5 ml-1" />

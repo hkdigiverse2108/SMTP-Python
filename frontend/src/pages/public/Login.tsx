@@ -100,7 +100,7 @@ export function Login() {
 
         <div className="mt-6 pt-6 border-t border-slate-100 text-center">
           <Link
-            to="/student-login"
+            to="/login"
             className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-mid transition"
           >
             Are you a Student? Log in here <ArrowRight className="h-4 w-4 ml-1.5" />
